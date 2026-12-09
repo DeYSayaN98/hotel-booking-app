@@ -39,11 +39,20 @@ const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
 const toSnake = (str) => str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const toCamel = (str) => str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 
+// const normalizeStatus = (value) => {
+//   if (typeof value !== 'string' || !value.trim()) return value;
+//   const trimmed = value.trim();
+//   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+// };
 const normalizeStatus = (value) => {
   if (typeof value !== 'string' || !value.trim()) return value;
-  const trimmed = value.trim();
-  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+  return value
+    .trim()
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join('-');
 };
+
 
 const normalizeRecord = (collection, record, isCreate = false) => {
   const copy = { ...record };

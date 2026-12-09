@@ -18,7 +18,7 @@ export default function BookingsTab({
 }) {
   const [checkIn, setCheckIn] = useState(todayISO());
   const [checkOut, setCheckOut] = useState(addDays(todayISO(), 1));
-  const valid = checkOut > checkIn;
+  const valid = Boolean(checkIn && checkOut && checkOut > checkIn);
 
   const availability = useMemo(
     () =>
@@ -32,7 +32,10 @@ export default function BookingsTab({
 
   // Stops double booking: the new/edited booking must fit in what is free.
   const validate = (r, editingId) => {
-    if (r.checkOut <= r.checkIn) return 'Check-out must be after check-in.';
+    if (!r.checkIn || !r.checkOut || r.checkOut <= r.checkIn) {
+      return 'Check-out must be after check-in.';
+    }
+    const requestedRooms = Math.max(1, Number(r.roomCount) || 1);
     if (!BLOCKING_STATUSES.includes(r.status)) return '';
     const others = bookings.filter((b) => b.id !== editingId);
     const free =
@@ -43,7 +46,7 @@ export default function BookingsTab({
         checkIn: r.checkIn,
         checkOut: r.checkOut,
       })[r.categoryId]?.available ?? 0;
-    return r.roomCount > free ? `Only ${free} room(s) free in this category for those dates.` : '';
+    return requestedRooms > free ? `Only ${free} room(s) free in this category for those dates.` : '';
   };
 
   const fields = [
@@ -53,6 +56,7 @@ export default function BookingsTab({
       key: 'categoryId',
       label: 'Room Category',
       type: 'select',
+      default: roomCategories[0]?.id || '',
       options: roomCategories.map((c) => ({ value: c.id, label: c.name })),
     },
     { key: 'roomCount', label: 'Rooms', type: 'number', default: 1 },
@@ -145,7 +149,7 @@ export default function BookingsTab({
         perms={perms}
         title="All Bookings"
         hint="Add, edit or cancel bookings. A confirmed booking is blocked if there are not enough free rooms."
-        items={[...bookings].sort((a, b) => a.checkIn.localeCompare(b.checkIn))}
+        items={[...bookings].sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''))}
         fields={fields}
         validate={validate}
         activeToggle={false}

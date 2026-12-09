@@ -8,11 +8,19 @@ const FULL_ACCESS = { read: true, create: true, update: true, delete: true };
 const coerce = (field, value) => (field.type === 'number' ? Number(value) : value);
 const optionLabel = (field, v) => field.options?.find((o) => String(o.value) === String(v))?.label ?? v;
 
+const blankForField = (f) => {
+  if (f.type === 'checkbox') return !!f.default;
+  if (f.type === 'multiselect') return Array.isArray(f.default) ? f.default : [];
+  return f.default ?? '';
+};
+
 function show(field, value) {
   if (field.type === 'checkbox') return value ? 'Yes' : 'No';
   if (field.type === 'select') return optionLabel(field, value);
   if (field.type === 'multiselect')
-    return value?.length ? value.map((v) => optionLabel(field, v)).join(', ') : 'All';
+    return Array.isArray(value) && value.length
+      ? value.map((v) => optionLabel(field, v)).join(', ')
+      : 'All';
   if (field.type === 'image') {
     return value ? (
       <img src={value} alt="" className="h-10 w-14 object-cover border border-[#E7E2D8]" />
@@ -46,13 +54,7 @@ export default function CrudPanel({
   perms = FULL_ACCESS,
   activeLabels = ['Active', 'Inactive'],
 }) {
-  const blank = () =>
-    Object.fromEntries(
-      fields.map((f) => [
-        f.key,
-        f.type === 'checkbox' ? !!f.default : f.type === 'multiselect' ? [] : (f.default ?? ''),
-      ]),
-    );
+  const blank = () => Object.fromEntries(fields.map((f) => [f.key, blankForField(f)]));
   const [form, setForm] = useState(blank);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
@@ -75,6 +77,7 @@ export default function CrudPanel({
 
   const submit = guard(async (e) => {
     e.preventDefault();
+    setError('');
     const record = Object.fromEntries(fields.map((f) => [f.key, coerce(f, form[f.key])]));
     const problem = validate?.(record, editingId);
     if (problem) return setError(problem);
@@ -93,6 +96,7 @@ export default function CrudPanel({
   const tableFields = fields.filter((f) => f.inTable !== false);
   const showForm = perms.create || editingId;
   const showManage = perms.update || perms.delete;
+  const totalCols = tableFields.length + (activeToggle ? 1 : 0) + (showManage ? 1 : 0);
 
   return (
     <div className="bg-white border border-[#E7E2D8]">
@@ -112,7 +116,10 @@ export default function CrudPanel({
           className="p-6 bg-[#FCFAF6] border-b border-[#E7E2D8] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
         >
           {fields.map((f) => (
-            <label key={f.key} className={f.type === 'textarea' || f.type === 'image' ? 'sm:col-span-2' : ''}>
+            <label
+              key={f.key}
+              className={f.type === 'textarea' || f.type === 'image' ? 'sm:col-span-2' : ''}
+            >
               <span className="block text-[10px] uppercase tracking-[0.18em] text-[#57534E] mb-1">
                 {f.label}
               </span>
@@ -147,7 +154,7 @@ export default function CrudPanel({
                   }
                 >
                   {f.type === 'select' && <option value="">Select…</option>}
-                  {f.options.map((o) => (
+                  {(f.options || []).map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
@@ -201,7 +208,7 @@ export default function CrudPanel({
           <tbody className="divide-y divide-[#E7E2D8]">
             {items.length === 0 && (
               <tr>
-                <td colSpan={tableFields.length + 2} className="py-6 px-4 text-[#78716C]">
+                <td colSpan={Math.max(1, totalCols)} className="py-6 px-4 text-[#78716C]">
                   Nothing here yet.
                 </td>
               </tr>
@@ -216,9 +223,14 @@ export default function CrudPanel({
                 {activeToggle && (
                   <td className="py-3 px-4">
                     <button
+                      type="button"
                       disabled={!perms.update}
                       onClick={() => toggle(item)}
-                      className={`px-2.5 py-1 border text-[11px] disabled:cursor-not-allowed ${item.isActive ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-stone-100 text-stone-600 border-stone-200'}`}
+                      className={`px-2.5 py-1 border text-[11px] disabled:cursor-not-allowed ${
+                        item.isActive
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-stone-100 text-stone-600 border-stone-200'
+                      }`}
                     >
                       {item.isActive ? activeLabels[0] : activeLabels[1]}
                     </button>
@@ -228,11 +240,16 @@ export default function CrudPanel({
                   <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
                     {perms.update && (
                       <button
+                        type="button"
                         onClick={() => {
                           setEditingId(item.id);
                           setForm(
                             Object.fromEntries(
-                              fields.map((f) => [f.key, item[f.key] ?? (f.type === 'checkbox' ? false : '')]),
+                              fields.map((f) => [
+                                f.key,
+                                item[f.key] ??
+                                  (f.type === 'checkbox' ? false : f.type === 'multiselect' ? [] : ''),
+                              ]),
                             ),
                           );
                           setError('');
@@ -245,6 +262,7 @@ export default function CrudPanel({
                     )}
                     {perms.delete && (
                       <button
+                        type="button"
                         onClick={() => remove(item)}
                         className="px-3 py-1.5 border border-[#E7E2D8] hover:border-red-400 hover:text-red-700 text-[10px] uppercase tracking-[0.14em]"
                       >
