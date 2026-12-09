@@ -56,6 +56,14 @@ const normalizeRecord = (collection, record, isCreate = false) => {
     }
   }
 
+  // Unify frontend image aliases (image, url) into database column imageUrl -> image_url
+  if ('image' in copy || 'url' in copy || 'imageUrl' in copy) {
+    const resolved = copy.imageUrl || copy.image || copy.url || null;
+    copy.imageUrl = resolved;
+    delete copy.image;
+    delete copy.url;
+  }
+
   // Convert non-ISO date placeholders like 'Flexible' or '' to null for DATE columns
   for (const dateField of ['checkIn', 'checkOut', 'validFrom', 'validTo']) {
     if (dateField in copy) {
@@ -90,9 +98,17 @@ const mapKeysToSnake = (obj) => {
 
 const mapKeysToCamel = (obj) => {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
-  return Object.fromEntries(
+  const mapped = Object.fromEntries(
     Object.entries(obj).map(([k, v]) => [toCamel(k), v])
   );
+
+  // Expose image_url across all frontend aliases (imageUrl, image, url)
+  if ('imageUrl' in mapped) {
+    mapped.image = mapped.imageUrl;
+    mapped.url = mapped.imageUrl;
+  }
+
+  return mapped;
 };
 
 const getTable = (collection) => supabase.from(TABLE_MAP[collection] || collection);

@@ -1,6 +1,9 @@
 import { Maximize2 } from 'lucide-react';
 import RevealSection from '../common/RevealSection';
 
+const FALLBACK_GALLERY_IMAGE =
+  'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1600&q=85';
+
 export default function GallerySection({
   galleryFilter,
   setGalleryFilter,
@@ -37,27 +40,35 @@ export default function GallerySection({
         </RevealSection>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {filteredGallery.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setLightboxItem(item)}
-              className="group relative h-64 overflow-hidden bg-stone-200 text-left border border-[#E7E2D8]"
-            >
-              <img
-                src={item.url}
-                alt={item.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <span className="block text-[9px] uppercase tracking-[0.22em] text-[#E7D7B9]">
-                  {item.category}
-                </span>
-                <span className="block font-serif text-base mt-0.5">{item.title}</span>
-              </div>
-              <Maximize2 className="w-4 h-4 text-white/80 absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </button>
-          ))}
+          {filteredGallery.map((item) => {
+            const imgSrc = item.url || item.imageUrl || item.image || FALLBACK_GALLERY_IMAGE;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setLightboxItem(item)}
+                className="group relative h-64 overflow-hidden bg-stone-200 text-left border border-[#E7E2D8]"
+              >
+                <img
+                  src={imgSrc}
+                  alt={item.title}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_GALLERY_IMAGE) {
+                      e.currentTarget.src = FALLBACK_GALLERY_IMAGE;
+                    }
+                  }}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+                <div className="absolute bottom-4 left-4 right-4 text-white">
+                  <span className="block text-[9px] uppercase tracking-[0.22em] text-[#E7D7B9]">
+                    {item.category}
+                  </span>
+                  <span className="block font-serif text-base mt-0.5">{item.title}</span>
+                </div>
+                <Maximize2 className="w-4 h-4 text-white/80 absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
