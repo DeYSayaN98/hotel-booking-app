@@ -9,6 +9,7 @@ const TABLE_MAP = {
   services: 'services',
   menuCategories: 'menu_categories',
   dishes: 'dishes',
+  attractions: 'attractions',
   discover: 'attractions',
   gallery: 'gallery_items',
   feedback: 'feedback',
@@ -18,8 +19,67 @@ const TABLE_MAP = {
   users: 'users',
 };
 
+const ID_PREFIX_MAP = {
+  enquiries: 'ENQ',
+  bookings: 'BK',
+  categories: 'CAT',
+  rooms: 'RM',
+  offers: 'OFR',
+  services: 'SRV',
+  dishes: 'DSH',
+  attractions: 'ATT',
+  discover: 'ATT',
+  gallery: 'GAL',
+  feedback: 'FBK',
+};
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+
 const toSnake = (str) => str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const toCamel = (str) => str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+
+const normalizeStatus = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return value;
+  const trimmed = value.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+};
+
+const normalizeRecord = (collection, record, isCreate = false) => {
+  const copy = { ...record };
+
+  if (isCreate) {
+    const prefix = ID_PREFIX_MAP[collection] || collection.slice(0, 3).toUpperCase();
+    const fallbackId = `${prefix}-${Date.now().toString().slice(-6)}`;
+    if (!copy.id || typeof copy.id !== 'string' || copy.id.length > 20) {
+      copy.id = fallbackId;
+    }
+  }
+
+  // Convert non-ISO date placeholders like 'Flexible' or '' to null for DATE columns
+  for (const dateField of ['checkIn', 'checkOut', 'validFrom', 'validTo']) {
+    if (dateField in copy) {
+      const val = copy[dateField];
+      copy[dateField] = typeof val === 'string' && ISO_DATE_RE.test(val.trim()) ? val.trim() : null;
+    }
+  }
+
+  // Let PostgreSQL DEFAULT CURRENT_TIMESTAMP handle createdAt/updatedAt unless valid ISO timestamp
+  for (const tsField of ['createdAt', 'updatedAt', 'lastLoginAt']) {
+    if (tsField in copy) {
+      const val = copy[tsField];
+      if (!val || typeof val !== 'string' || !ISO_TIMESTAMP_RE.test(val.trim())) {
+        delete copy[tsField];
+      }
+    }
+  }
+
+  if (typeof copy.status === 'string') {
+    copy.status = normalizeStatus(copy.status);
+  }
+
+  return copy;
+};
 
 const mapKeysToSnake = (obj) => {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
@@ -40,37 +100,51 @@ const getTable = (collection) => supabase.from(TABLE_MAP[collection] || collecti
 export const createSupabaseAdapter = () => ({
   async list(collection) {
     const { data, error } = await getTable(collection).select('*');
-    if (error) throw new Error(`Supabase list (${collection}): ${error.message}`);
+    if (error) {
+      throw new Error(`Supabase list (${collection}): ${error.message}`);
+    }
     return (data ?? []).map(mapKeysToCamel);
   },
 
   async create(collection, record) {
-    const payload = mapKeysToSnake({
-      id: record.id || crypto.randomUUID().slice(0, 12),
-      ...record,
-    });
+    const normalized = normalizeRecord(collection, record, true);
+    const payload = mapKeysToSnake(normalized);
+
     const { data, error } = await getTable(collection)
       .insert([payload])
       .select()
       .single();
-    if (error) throw new Error(`Supabase create (${collection}): ${error.message}`);
+
+    if (error) {
+      throw new Error(`Supabase create (${collection}): ${error.message}`);
+    }
     return mapKeysToCamel(data);
   },
 
   async update(collection, id, patch) {
-    const payload = mapKeysToSnake(patch);
+    const normalized = normalizeRecord(collection, patch, false);
+    const payload = mapKeysToSnake(normalized);
+
     const { data, error } = await getTable(collection)
       .update(payload)
       .eq('id', id)
       .select()
       .single();
-    if (error) throw new Error(`Supabase update (${collection}): ${error.message}`);
+
+    if (error) {
+      throw new Error(`Supabase update (${collection}): ${error.message}`);
+    }
     return mapKeysToCamel(data);
   },
 
   async remove(collection, id) {
-    const { error } = await getTable(collection).delete().eq('id', id);
-    if (error) throw new Error(`Supabase delete (${collection}): ${error.message}`);
+    const { error } = await getTable(collection)
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      throw new Error(`Supabase delete (${collection}): ${error.message}`);
+    }
     return true;
   },
 
