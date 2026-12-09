@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { X } from 'lucide-react';
+
 export default function LoginModal({
   showLoginModal,
   setShowLoginModal,
@@ -9,12 +11,29 @@ export default function LoginModal({
   loginError,
   handleAdminLogin,
 }) {
+  useEffect(() => {
+    if (!showLoginModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowLoginModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLoginModal, setShowLoginModal]);
+
   if (!showLoginModal) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#FCFAF6] border border-[#E7E2D8] max-w-md w-full p-8 shadow-2xl relative">
+    <div
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={() => setShowLoginModal(false)}
+    >
+      <div
+        className="bg-[#FCFAF6] border border-[#E7E2D8] max-w-md w-full p-8 shadow-2xl relative"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
+          type="button"
+          aria-label="Close login modal"
           onClick={() => setShowLoginModal(false)}
           className="absolute top-5 right-5 text-[#78716C] hover:text-[#1C1917]"
         >
@@ -27,7 +46,7 @@ export default function LoginModal({
           Sign in to manage rooms, website content, and guest enquiries.
         </p>
 
-        <div className="bg-white border border-[#E7E2D8] p-3.5 mb-5 text-xs text-[#57534E] flex items-center justify-between">
+        <div className="bg-white border border-[#E7E2D8] p-3.5 mb-5 text-xs text-[#57534E] flex items-center justify-between gap-4">
           <div>
             <p>
               Email: <strong className="text-[#1C1917]">admin@shivamlodge.in</strong>
@@ -36,7 +55,7 @@ export default function LoginModal({
               Pass: <strong className="text-[#1C1917]">shivam2026</strong>
             </p>
             <p className="mt-1.5 text-[10px] text-[#78716C]">
-              Other demo roles: manager@, frontdesk@ or editor@shivamlodge.in (same password)
+              Owner account seeded in Supabase for Shivam Lodge administration
             </p>
           </div>
           <button
@@ -45,7 +64,7 @@ export default function LoginModal({
               setLoginEmail('admin@shivamlodge.in');
               setLoginPassword('shivam2026');
             }}
-            className="text-[10px] uppercase tracking-[0.18em] text-[#9A7B4F] underline"
+            className="text-[10px] uppercase tracking-[0.18em] text-[#9A7B4F] underline shrink-0"
           >
             Auto-Fill
           </button>

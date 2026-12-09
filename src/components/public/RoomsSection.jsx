@@ -1,6 +1,9 @@
 import { Users, Mountain, BedDouble } from 'lucide-react';
 import RevealSection from '../common/RevealSection';
 
+const FALLBACK_ROOM_IMAGE =
+  'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1600&q=85';
+
 export default function RoomsSection({
   roomFilter,
   setRoomFilter,
@@ -12,6 +15,15 @@ export default function RoomsSection({
   setEnquiryForm,
   scrollToSection,
 }) {
+  const resolveRoomImage = (room) => {
+    if (typeof room?.image === 'string' && room.image.trim()) return room.image.trim();
+    if (typeof room?.imageUrl === 'string' && room.imageUrl.trim()) return room.imageUrl.trim();
+    if (Array.isArray(room?.gallery) && room.gallery.length > 0 && typeof room.gallery[0] === 'string') {
+      return room.gallery[0].trim();
+    }
+    return FALLBACK_ROOM_IMAGE;
+  };
+
   return (
     <section id="rooms-suites" className="py-24 px-4 sm:px-8 bg-[#F5F1E8]/70 border-y border-[#E7E2D8]">
       <div className="max-w-7xl mx-auto">
@@ -51,6 +63,7 @@ export default function RoomsSection({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {displayedCategories.map((room, idx) => {
             const categoryAvailable = availability[room.id]?.available ?? 0;
+            const imgSrc = resolveRoomImage(room);
 
             return (
               <RevealSection
@@ -61,8 +74,13 @@ export default function RoomsSection({
                 <div>
                   <div className="relative h-64 overflow-hidden bg-stone-200">
                     <img
-                      src={room.image}
+                      src={imgSrc}
                       alt={room.name}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== FALLBACK_ROOM_IMAGE) {
+                          e.currentTarget.src = FALLBACK_ROOM_IMAGE;
+                        }
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     />
                     <div className="absolute top-4 left-4 bg-[#FCFAF6]/95 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-[#1C1917] font-medium">
